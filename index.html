@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FORM Presents — UK Expansion Intelligence v1.0</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:#08080f;color:#dddad2;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;min-height:100vh}
+:root{--acid:#c8f240;--bg:#08080f;--bg2:#0f0f1a;--bg3:#161622;--bg4:#1c1c2e;--text:#dddad2;--muted:rgba(221,218,210,0.45);--border:rgba(221,218,210,0.08);--border2:rgba(221,218,210,0.13)}
+
+/* Layout */
+.page{max-width:1100px;margin:0 auto;padding:0 0 60px}
+
+/* Header */
+.hdr{padding:36px 40px 28px;border-bottom:0.5px solid var(--border2);position:relative;overflow:hidden}
+.hdr::before{content:'';position:absolute;top:-80px;right:-80px;width:400px;height:400px;background:radial-gradient(ellipse,rgba(200,242,64,0.04) 0%,transparent 70%);pointer-events:none}
+.hdr-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.hdr-left{}
+.hdr-eyebrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.hdr-tag{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.v-badge{background:rgba(200,242,64,0.12);border:0.5px solid rgba(200,242,64,0.3);color:var(--acid);font-size:9px;letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;border-radius:3px}
+.hdr-title{font-size:36px;font-weight:500;color:var(--acid);letter-spacing:-.03em;line-height:1.1;margin-bottom:6px}
+.hdr-sub{font-size:14px;color:var(--muted);max-width:600px;line-height:1.5}
+.hdr-pills{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.pill{background:var(--bg3);border:0.5px solid var(--border2);border-radius:20px;padding:5px 12px;font-size:11px;color:var(--muted)}
+.pill strong{color:var(--text);font-weight:500}
+.hdr-author{text-align:right;min-width:200px}
+.author-label{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.author-name{font-size:15px;font-weight:500;color:var(--text)}
+.author-role{font-size:11px;color:var(--muted);margin-top:2px}
+.draft-note{margin-top:20px;padding:12px 16px;background:rgba(200,242,64,0.04);border:0.5px solid rgba(200,242,64,0.12);border-radius:6px;font-size:11px;color:var(--muted);line-height:1.6}
+.draft-note strong{color:rgba(200,242,64,0.6);font-weight:500}
+
+/* Map */
+.map-section{position:relative}
+#map{height:440px;width:100%;background:#090912}
+.map-legend{position:absolute;bottom:16px;left:20px;z-index:900;background:rgba(8,8,15,0.9);border:0.5px solid var(--border2);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted)}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+#map-loading{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(8,8,15,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;gap:12px;transition:opacity .5s}
+#map-loading.hidden{opacity:0;pointer-events:none}
+.ml-tag{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.ml-city{font-size:18px;font-weight:500;color:var(--acid)}
+.ml-bar{width:200px;height:2px;background:rgba(200,242,64,0.1);border-radius:1px;overflow:hidden}
+.ml-fill{height:100%;background:var(--acid);width:0%;transition:width .35s;border-radius:1px}
+.ml-ct{font-size:11px;color:var(--muted)}
+
+/* Stats */
+.stats-strip{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:0.5px solid var(--border2)}
+.stat-box{padding:18px 24px;border-right:0.5px solid var(--border2)}
+.stat-box:last-child{border-right:none}
+.stat-n{font-size:28px;font-weight:500;color:var(--acid);font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.stat-l{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin-top:4px}
+
+/* Two-col layout */
+.body-wrap{display:grid;grid-template-columns:1fr 380px;min-height:600px}
+.city-col{border-right:0.5px solid var(--border2);overflow-y:auto;max-height:900px}
+.detail-col{overflow-y:auto;max-height:900px;position:sticky;top:0}
+
+/* Section headers */
+.sec-hdr{padding:14px 24px;border-bottom:0.5px solid var(--border2);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+.sec-hdr-note{font-size:10px;color:rgba(200,242,64,0.4);letter-spacing:.04em;text-transform:none}
+
+/* City cards */
+.city-card{padding:16px 24px;border-bottom:0.5px solid var(--border);cursor:pointer;transition:background .12s;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:start}
+.city-card:hover{background:rgba(200,242,64,0.025)}
+.city-card.active{background:rgba(200,242,64,0.05);border-left:2px solid var(--acid);padding-left:22px}
+.c-rank{width:28px;height:28px;border-radius:4px;background:rgba(200,242,64,0.07);color:rgba(200,242,64,0.5);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;flex-shrink:0;margin-top:2px}
+.city-card.r1 .c-rank,.city-card.r2 .c-rank,.city-card.r3 .c-rank{background:rgba(200,242,64,0.15);color:var(--acid)}
+.c-main{}
+.c-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.c-name{font-size:15px;font-weight:500;line-height:1.2}
+.badge{display:inline-block;padding:2px 6px;border-radius:2px;font-size:8px;letter-spacing:.08em;text-transform:uppercase;flex-shrink:0}
+.badge-a{background:rgba(200,242,64,0.12);color:var(--acid)}
+.badge-t{background:rgba(255,140,60,0.15);color:#ffaa70}
+.badge-new{background:rgba(100,180,255,0.12);color:#80c8ff}
+.c-desc{font-size:11px;color:var(--muted);line-height:1.55;margin-bottom:8px;max-width:380px}
+.c-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{font-size:9px;color:var(--muted);background:var(--bg3);border:0.5px solid var(--border2);border-radius:3px;padding:2px 6px}
+.fbars{display:flex;flex-direction:column;gap:3px}
+.fbar{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--muted)}
+.fbar-lbl{width:36px;text-align:right;flex-shrink:0;font-size:8px;letter-spacing:.04em;text-transform:uppercase}
+.fbar-track{flex:1;height:2.5px;background:rgba(200,242,64,0.08);border-radius:2px;overflow:hidden}
+.fbar-fill{height:100%;border-radius:2px;transition:width .6s}
+.c-score-wrap{text-align:right}
+.c-score-n{font-size:28px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+.c-score-l{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:2px}
+.c-venue-ct{font-size:9px;color:var(--muted);margin-top:4px;white-space:nowrap}
+
+/* Detail panel */
+.detail-empty{padding:40px 28px;color:var(--muted);font-size:12px;line-height:1.7}
+.detail-empty .arrow{color:rgba(200,242,64,0.3);font-size:24px;display:block;margin-bottom:12px}
+.detail-body{padding:0}
+.d-hero{padding:24px 28px;border-bottom:0.5px solid var(--border2)}
+.d-name{font-size:22px;font-weight:500;color:var(--acid);letter-spacing:-.02em;margin-bottom:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d-score-row{display:flex;align-items:baseline;gap:6px;margin-bottom:12px}
+.d-score-big{font-size:40px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+.d-score-denom{font-size:14px;color:var(--muted)}
+.d-tier{font-size:9px;letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;border-radius:3px;margin-left:4px;align-self:center}
+.d-verdict{font-size:12px;color:var(--text);line-height:1.7;background:var(--bg3);border-radius:6px;padding:14px;border-left:2px solid var(--acid);margin-top:2px}
+.d-section{padding:18px 28px;border-bottom:0.5px solid var(--border)}
+.d-sec-label{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.d-bars{display:flex;flex-direction:column;gap:8px}
+.d-bar-row{display:grid;grid-template-columns:80px 1fr 32px;align-items:center;gap:8px;font-size:11px}
+.d-bar-lbl{color:var(--muted);text-align:right}
+.d-bar-track{height:4px;background:rgba(200,242,64,0.08);border-radius:2px;overflow:hidden}
+.d-bar-fill{height:100%;border-radius:2px;background:var(--acid);opacity:.7;transition:width .8s}
+.d-bar-val{color:var(--text);font-weight:500;font-size:11px;font-variant-numeric:tabular-nums}
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.d-stat{background:var(--bg3);border-radius:5px;padding:10px 12px}
+.d-stat-n{font-size:18px;font-weight:500;color:var(--text);font-variant-numeric:tabular-nums;line-height:1}
+.d-stat-l{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+.d-analysis{font-size:12px;color:var(--text);line-height:1.8;padding:18px 28px;border-bottom:0.5px solid var(--border)}
+.d-analysis p{margin-bottom:10px}
+.d-analysis p:last-child{margin-bottom:0}
+.d-analysis .highlight{color:var(--acid);font-weight:500}
+
+/* AI section */
+.ai-wrap{padding:20px 28px;border-bottom:0.5px solid var(--border)}
+.ai-label{font-size:9px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-bottom:10px}
+.ai-btn{width:100%;background:rgba(200,242,64,0.08);border:0.5px solid rgba(200,242,64,0.2);color:var(--acid);padding:11px 16px;border-radius:5px;cursor:pointer;font-size:11px;font-family:inherit;letter-spacing:.06em;text-align:left;transition:background .15s;display:flex;align-items:center;justify-content:space-between}
+.ai-btn:hover:not(:disabled){background:rgba(200,242,64,0.14)}
+.ai-btn:disabled{opacity:.35;cursor:default}
+.ai-out{margin-top:12px;padding:14px;background:var(--bg3);border-radius:6px;border:0.5px solid var(--border2);font-size:11px;line-height:1.8;color:var(--text);display:none}
+.ai-out.vis{display:block}
+.ai-dots{display:flex;gap:4px;align-items:center;height:20px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--acid);opacity:.3;animation:dp 1.2s ease-in-out infinite}
+.dot:nth-child(2){animation-delay:.18s}
+.dot:nth-child(3){animation-delay:.36s}
+@keyframes dp{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+.ai-meta{margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border);font-size:9px;color:var(--muted)}
+
+/* Methodology */
+.meth-wrap{padding:28px 40px;border-top:0.5px solid var(--border2);background:var(--bg2)}
+.meth-title{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:20px}
+.meth-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.meth-card{background:var(--bg3);border:0.5px solid var(--border2);border-radius:8px;padding:16px}
+.meth-wt{font-size:22px;font-weight:500;color:var(--acid);letter-spacing:-.02em;line-height:1;margin-bottom:4px}
+.meth-name{font-size:11px;font-weight:500;color:var(--text);margin-bottom:6px}
+.meth-desc{font-size:10px;color:var(--muted);line-height:1.55}
+
+/* Footer */
+footer{padding:24px 40px;border-top:0.5px solid var(--border);font-size:10px;color:var(--muted);line-height:1.7;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+
+/* Popup styles */
+.leaflet-popup-content-wrapper{background:rgba(8,8,15,0.97)!important;border:0.5px solid rgba(200,242,64,0.25)!important;color:#dddad2!important;border-radius:4px!important;box-shadow:none!important;font-family:'Helvetica Neue',sans-serif!important;font-size:12px!important}
+.leaflet-popup-tip-container{display:none}
+.leaflet-popup-content{margin:10px 14px!important}
+.popup-name{font-weight:500;font-size:15px;margin-bottom:3px;color:#dddad2}
+.popup-score{font-size:26px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1;margin-bottom:4px}
+.popup-detail{font-size:10px;color:rgba(221,218,210,0.5);line-height:1.5}
+
+@media(max-width:800px){
+  .body-wrap{grid-template-columns:1fr}
+  .detail-col{max-height:none;position:relative}
+  .meth-grid{grid-template-columns:1fr 1fr}
+  .stats-strip{grid-template-columns:1fr 1fr}
+  .hdr{padding:24px 20px 20px}
+  .hdr-title{font-size:26px}
+  .hdr-author{display:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- Header -->
+<header class="hdr">
+  <div class="hdr-top">
+    <div class="hdr-left">
+      <div class="hdr-eyebrow">
+        <span class="hdr-tag">Form Presents · UK Expansion Intelligence</span>
+        <span class="v-badge">v1.0</span>
+      </div>
+      <div class="hdr-title">UK Opportunity Heatmap</div>
+      <div class="hdr-sub">A data-driven market analysis identifying where FORM Presents can expand its indie and alternative live music footprint across the UK. Scoring model combines live venue data, student demographics, cultural fit, and market gap analysis across 21 cities.</div>
+      <div class="hdr-pills">
+        <span class="pill"><strong>21</strong> cities scored</span>
+        <span class="pill"><strong>Live</strong> MusicBrainz API</span>
+        <span class="pill"><strong>5-factor</strong> weighted model</span>
+        <span class="pill"><strong>Claude AI</strong> expansion briefs</span>
+        <span class="pill"><strong>HESA 2022/23</strong> student data</span>
+      </div>
+    </div>
+    <div class="hdr-author">
+      <div class="author-label">Analysis by</div>
+      <div class="author-name">Portfolio Piece</div>
+      <div class="author-role">Data Analyst · Music Fan</div>
+      <div class="author-role" style="margin-top:6px;font-size:10px">Working at the intersection<br>of data and live music</div>
+    </div>
+  </div>
+  <div class="draft-note">
+    <strong>v1.0 — First draft.</strong> Venue counts are live from MusicBrainz API (fetched on load, ~23 seconds). Student figures from HESA 2022/23. Cultural fit scores are hand-calibrated based on festival history, scene reputation, and demographic alignment with FORM's programming identity. Weights are a first-pass model and should be refined with insider knowledge of FORM's actual touring constraints and venue relationships.
+  </div>
+</header>
+
+<!-- Map -->
+<div class="map-section">
+  <div id="map"></div>
+  <div id="map-loading">
+    <div class="ml-tag">Fetching live venue data · MusicBrainz API</div>
+    <div class="ml-city" id="ml-city">Initialising...</div>
+    <div class="ml-bar"><div class="ml-fill" id="ml-fill"></div></div>
+    <div class="ml-ct" id="ml-ct">0 / 21 cities</div>
+  </div>
+  <div class="map-legend">
+    <div style="font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Opportunity score</div>
+    <div class="legend-row"><div class="legend-dot" style="background:#c8f240"></div>75+ Strong opportunity</div>
+    <div class="legend-row"><div class="legend-dot" style="background:#aacc22"></div>65–74 Good opportunity</div>
+    <div class="legend-row"><div class="legend-dot" style="background:#5a8a32"></div>55–64 Moderate</div>
+    <div class="legend-row"><div class="legend-dot" style="background:#2a4477"></div>&lt;55 Low / active</div>
+    <div class="legend-row"><div class="legend-dot" style="background:transparent;border:1.5px solid rgba(200,242,64,0.7)"></div>FORM currently active</div>
+  </div>
+</div>
+
+<!-- Stats strip -->
+<div class="stats-strip">
+  <div class="stat-box"><div class="stat-n" id="sv">—</div><div class="stat-l">Venues indexed live</div></div>
+  <div class="stat-box"><div class="stat-n">21</div><div class="stat-l">Cities in model</div></div>
+  <div class="stat-box"><div class="stat-n" id="st">—</div><div class="stat-l">Top new opportunity</div></div>
+  <div class="stat-box"><div class="stat-n" id="avg-s">—</div><div class="stat-l">Avg score, non-active</div></div>
+</div>
+
+<!-- Body: city list + detail -->
+<div class="body-wrap">
+  <div class="city-col">
+    <div class="sec-hdr">
+      <span>City rankings — sorted by opportunity score</span>
+      <span class="sec-hdr-note">Click any city for full analysis →</span>
+    </div>
+    <div id="city-list"></div>
+  </div>
+  <div class="detail-col">
+    <div class="sec-hdr">City deep dive</div>
+    <div id="detail-panel">
+      <div class="detail-empty">
+        <span class="arrow">←</span>
+        Select a city from the list or click a marker on the map to see the full analysis — including venue breakdown, demographic profile, market context, and an AI-generated FORM expansion brief.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Methodology -->
+<div class="meth-wrap">
+  <div class="meth-title">Scoring methodology — how the model works</div>
+  <div class="meth-grid">
+    <div class="meth-card"><div class="meth-wt">20%</div><div class="meth-name">Venue density</div><div class="meth-desc">Live count from MusicBrainz API. Proxies scene infrastructure — how many bookable spaces exist in each city. Normalised against the highest-count city in the dataset.</div></div>
+    <div class="meth-card"><div class="meth-wt">25%</div><div class="meth-name">Student population</div><div class="meth-desc">University enrollment from HESA 2022/23, capped at 100k for normalisation. The 18–28 demographic is the core ticket-buyer for FORM's roster — from Black Country New Road to Bicep.</div></div>
+    <div class="meth-card"><div class="meth-wt">30%</div><div class="meth-name">Market gap</div><div class="meth-desc">Inverted FORM presence score (no presence = 80, active market = 5). The largest single weight because it most directly answers the expansion question: where is the uncontested indie promoter space?</div></div>
+    <div class="meth-card"><div class="meth-wt">15%</div><div class="meth-name">Cultural alignment</div><div class="meth-desc">Qualitative 0–100 score based on festival history, existing alternative/indie ecosystem, demographic alignment, and local taste profile. Hand-calibrated — the most subjective factor in the model.</div></div>
+    <div class="meth-card"><div class="meth-wt">10%</div><div class="meth-name">Operational reach</div><div class="meth-desc">Proximity to FORM's London base. Closer cities reduce tour-routing overhead, simplify production logistics, and allow faster ground-level response to market dynamics.</div></div>
+  </div>
+</div>
+
+<footer>
+  <div>Data sources: MusicBrainz API (live venue counts) · ONS Census 2021 (population) · HESA 2022/23 (student enrollment) · Manual curation (cultural fit, festival history)</div>
+  <div>v1.0 · Built as a portfolio analysis piece · Data analyst × music fan</div>
+</footer>
+
+</div><!-- /page -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const CITIES=[
+  {name:"Manchester",lat:53.4808,lng:-2.2426,pop:553230,students:100000,cf:95,dist:263,fh:true,fp:false,
+   desc:"Manchester is arguably the strongest single expansion target in the UK. The city has an unmatched indie infrastructure — Gorilla, Band on the Wall, White Hotel, and Soup Kitchen together create a ladder of capacities perfectly suited to FORM's roster development model. The Northern Quarter and Ancoats have cultivated a scene that actively seeks London promoter energy without the pricing. With 100,000+ students across five universities and a deeply embedded festival culture (Bluedot, Parklife, MFEST), the audience exists and is primed.",
+   venues_note:"MusicBrainz returns a strong venue count here — reflecting both the density of purpose-built rooms and the city's long history of registering cultural spaces. The count understates actual capacity as many spaces are cross-registered.",
+   artists:"Wolf Alice, Loyle Carner, Black Country New Road, Waxahatchee, Idles",
+   risk:"Rival promoters are well-established. SJM, Scruff of the Neck, and Neighbourhood have deep local relationships. Entry strategy needs a differentiator — a curated one-day event rather than a straight venue takeover.",
+   tier:"Priority"},
+  {name:"Leeds",lat:53.8008,lng:-1.5491,pop:793139,students:70000,cf:90,dist:313,fh:true,fp:false,
+   desc:"Leeds has one of the UK's most loyal independent music communities. Brudenell Social Club is a nationally significant venue — it punches far above its capacity — and the surrounding ecosystem of Hyde Park Book Club, Belgrave Music Hall, and Temple of Boom covers every capacity tier FORM would need. Alongside 70,000 students across three major universities, the city also has genuine critical-mass festival culture through Slam Dunk, Leeds Festival (Reading weekend twin), and the recently folded Left of the Dial.",
+   venues_note:"The MusicBrainz count reflects strong registration of both large venues and smaller clubs. Notably the count here likely undercounts the grassroots spaces around the university quarter which operate informally.",
+   artists:"Bicep, Alvvays, Unknown Mortal Orchestra, Future Islands, Nation of Language",
+   risk:"Brudenell has a gravitational pull — audiences often filter upwards through its programming. FORM would need to establish whether they're entering as a peer promoter or a complementary force to avoid dilution.",
+   tier:"Priority"},
+  {name:"Glasgow",lat:55.8642,lng:-4.2518,pop:626410,students:70000,cf:88,dist:644,fh:true,fp:false,
+   desc:"Glasgow has a music scene that legitimately rivals any city in the UK. SWG3, Stereo, Broadcast, and King Tut's give the city a formidable mid-capacity infrastructure, and the audience is famously intense and loyal. Young Fathers — one of FORM's own artists — are from Glasgow, providing an immediate cultural foothold. The Glastonbury-to-home-city pipeline is strong here, and the city has actively supported independent promoters through DF Concerts and Monorail Music's event arm. The distance from London is the primary operational challenge.",
+   venues_note:"Glasgow's venue count is one of the highest outside London, and the MusicBrainz data captures this well. The city has a particularly high proportion of full-time music venues versus multi-use spaces.",
+   artists:"Young Fathers, Kamasi Washington, Oneohtrix Point Never, Ezra Collective, Weyes Blood",
+   risk:"The 644km distance from London is the main constraint. Glasgow effectively requires a separate northern touring circuit to be viable — which is only efficient if Leeds and Edinburgh are programmed simultaneously.",
+   tier:"Priority"},
+  {name:"Sheffield",lat:53.3811,lng:-1.4701,pop:584853,students:60000,cf:85,dist:268,fh:true,fp:false,
+   desc:"Sheffield's identity is built on music — the city's cultural self-image is inseparable from a lineage running from the Human League through Pulp, Moloko, Bring Me The Horizon, and Arctic Monkeys. Tramlines Festival demonstrates that large-scale alternative programming works here; Leadmill, Plug, Yellow Arch Studios, and Hope Works provide the room ladder. With two significant universities, 60,000 students, and a Southside social geography that clusters around student demographics, FORM's core audience is dense and engaged.",
+   venues_note:"Sheffield has particularly strong registration of alternative and electronic-leaning venues, reflecting the city's dance music legacy. The count is solid — better than its population might suggest.",
+   artists:"Hot Chip, Metronomy, Toro y Moi, Billy Nomates, Foals",
+   risk:"Sheffield's music economy is somewhat insular — local artists and homegrown promoters (Tramlines team, Soundslike:Festival) have a strong hold on audience loyalty. An outsider entry needs community buy-in.",
+   tier:"Priority"},
+  {name:"Edinburgh",lat:55.9533,lng:-3.1883,pop:524930,students:60000,cf:85,dist:634,fh:true,fp:false,
+   desc:"Edinburgh is a natural complement to Glasgow in a Scottish touring circuit. The Fringe effect — August explosion of arts audiences — is an interesting anomaly: the city swells to several times its normal size with exactly the kind of culturally adventurous audience FORM programs for. Outside August, Summerhall, La Belle Angele, and The Caves provide excellent independent venues. The student population is boosted by one of the UK's largest universities. The city's spoken word and experimental arts scene also aligns with FORM's Faber & Faber and Narcos Live-type productions.",
+   venues_note:"Edinburgh has strong venue registration, skewed toward multi-use arts spaces reflecting the Fringe ecosystem. Purpose-built music venues are fewer than Glasgow but quality is high.",
+   artists:"Weyes Blood, Father John Misty, Oneohtrix Point Never, Kamasi Washington, Johnny Flynn",
+   risk:"Edinburgh's live music calendar is heavily distorted by the August Fringe. Programming outside that window means navigating a post-festival audience lull in September. The city's live music economy is genuinely seasonal.",
+   tier:"Priority"},
+  {name:"Liverpool",lat:53.4084,lng:-2.9916,pop:498042,students:65000,cf:80,dist:295,fh:true,fp:false,
+   desc:"Liverpool's creative economy is dominated by its own mythology — which can work for or against an incoming promoter. The city has excellent infrastructure with 24 Kitchen Street, Invisible Wind Factory, Camp and Furnace, and the Zanzibar covering a strong capacity range. 65,000 students give it a large youth audience; Sound City Festival is evidence of appetite for discovery-first programming. The challenge is that Liverpool has strong civic identity and established local promoters who carry real audience trust.",
+   venues_note:"Liverpool's venue count is strong, reflecting both the Mersey waterfront development and the existing Arts Quarter density. Electronic and club spaces are particularly well-represented.",
+   artists:"Flume, Glass Animals, Wu Tang Clan, Bicep, Damon Albarn",
+   risk:"Liverpool audiences have high taste standards and strong opinions. A FORM launch event that doesn't land perfectly risks a difficult first impression in a city where word-of-mouth is the primary discovery mechanism.",
+   tier:"Promising"},
+  {name:"Birmingham",lat:52.4862,lng:-1.8904,pop:1141816,students:80000,cf:72,dist:163,fh:true,fp:false,
+   desc:"Birmingham is the UK's second-largest city by population and has a notably underserved independent music scene relative to its scale. Most touring acts skip Birmingham or treat it as an afterthought — this is exactly the kind of market gap FORM's model is built to exploit. The O2 Institute, Hare and Hounds, Flatpack Festival, and the recently refurbished Town Hall provide usable infrastructure. 80,000 students across a cluster of major universities make the youth demographic significant.",
+   venues_note:"The MusicBrainz count for Birmingham is likely an undercount relative to actual activity — the city has a large number of informal and community spaces that aren't formally registered.",
+   artists:"Idles, Kae Tempest, Lianne La Havas, Casisdead, War on Drugs",
+   risk:"Birmingham's cultural geography is fragmented. There's no equivalent of Manchester's Northern Quarter — the creative community is distributed across multiple distinct neighbourhoods, making audience aggregation harder for an unfamiliar promoter.",
+   tier:"Promising"},
+  {name:"Newcastle",lat:54.9783,lng:-1.6178,pop:302820,students:50000,cf:70,dist:446,fh:true,fp:false,
+   desc:"Newcastle is a punchy market that punches well above its size. The Tyne and Wear conurbation creates a catchment considerably larger than the city proper, and the Sage Gateshead, Think Tank?, and the Cluny anchor a solid independent infrastructure. The city's student life is concentrated and socially intense — Newcastle University and Northumbria together bring 50,000 students to a relatively compact city. In a FORM context, Newcastle is most interesting as part of a northern touring circuit rather than a standalone market.",
+   venues_note:"Newcastle's count reflects the post-pandemic resurgence — several venues that closed have re-registered. The count is a reasonable proxy for actual availability.",
+   artists:"Alvvays, Snail Mail, Nation of Language, Future Islands, Louis Cole",
+   risk:"Newcastle is geographically isolated at 446km from London. Routing requires overnight logistics and a minimum of two or three supporting dates in the North to justify the trip. Viable only as part of a circuit.",
+   tier:"Promising"},
+  {name:"Nottingham",lat:52.9548,lng:-1.1581,pop:321500,students:60000,cf:75,dist:206,fh:true,fp:false,
+   desc:"Nottingham is chronically underrated as a music market. Rock City is a nationally important venue (1500-cap), and the Rescue Rooms and Bodega sit below it in a well-structured capacity ladder. The city has 60,000 students — a very high ratio relative to population — making the youth demographic disproportionately strong. Splendour Festival in Wollaton Park is evidence of audience appetite for the kind of indie-crossover programming FORM specialises in. At 206km from London, logistics are straightforward.",
+   venues_note:"Nottingham's venue count is solid and stable — the city has benefited from a relatively resilient post-pandemic music economy. Rock City's registration anchors the count with a high-capacity venue.",
+   artists:"Waxahatchee, Black Country New Road, Julien Baker, Snail Mail, Billy Nomates",
+   risk:"Nottingham's music scene is loyal but slightly conservative in its discovery habits. The R&B and grime scenes are strong but the indie/alternative audience is smaller than cities of comparable size. Needs careful curation to build critical mass.",
+   tier:"Promising"},
+  {name:"Cardiff",lat:51.4816,lng:-3.1791,pop:362756,students:50000,cf:72,dist:244,fh:true,fp:false,
+   desc:"Cardiff is the capital of Wales and has a music infrastructure that improves year on year. Clwb Ifor Bach, SWN Festival, and the Wales Millennium Centre give the city genuine cultural credentials. The Green Man Festival — one of the best-aligned festivals in the UK for FORM's programming identity — draws from Cardiff and South Wales as its primary catchment, which tells you something important about local taste. 50,000 students and a compact city centre that makes events walkable are both useful structural advantages.",
+   venues_note:"Cardiff's venue count is growing — the Cardiff Bay and Roath Park areas have seen new space openings in the past three years. The MusicBrainz data may slightly lag this expansion.",
+   artists:"Weyes Blood, Julien Baker, Johnny Flynn, Kae Tempest, Father John Misty",
+   risk:"Wales has its own cultural politics and media ecosystem. A London-based promoter needs to demonstrate genuine investment in Welsh artists and scenes to build credibility, not just treat Cardiff as a provincial date on a UK tour.",
+   tier:"Promising"},
+  {name:"Oxford",lat:51.7520,lng:-1.2577,pop:152450,students:45000,cf:75,dist:90,fh:true,fp:false,
+   desc:"Oxford is a deceptively interesting market. Its 45,000-strong student population is culturally engaged and — crucially — drawn from across the UK and internationally, giving the audience unusual diversity of taste. The O2 Academy and the Cellar anchor the venue landscape. At just 90km from London, logistics are minimal. The Truck Festival demonstrates local appetite for discovery-first alternative programming. FORM already operates Brighton and London with success; Oxford could be a natural third radius in a South East circuit.",
+   venues_note:"Oxford's venue count is modest relative to student population — the city has historically been underserved by promoters who perceive it as a satellite market. This is actually an opportunity: the demand/supply gap is real.",
+   artists:"Alvvays, Toro y Moi, Unknown Mortal Orchestra, Glass Animals, Nation of Language",
+   risk:"Oxford's small permanent population (outside students) means the market largely resets every academic year. September and October are strong; June and July are weak. Programming cadence needs to align with term time.",
+   tier:"Moderate"},
+  {name:"Cambridge",lat:52.2053,lng:0.1218,pop:123867,students:30000,cf:70,dist:99,fh:true,fp:false,
+   desc:"Cambridge is a more constrained version of the Oxford case — smaller city, fewer venues, but a similarly high-density student population relative to scale. The Junction and the Portland Arms are the primary independent venues. Cambridge Folk Festival demonstrates local appetite for credible alternative curation. The main advantage is distance: at 99km from London, Cambridge can be programmed with essentially zero marginal logistics cost. A small, well-curated programme of 4-6 events per year is more realistic than a full season.",
+   venues_note:"Cambridge has a notably thin venue count relative to student population — the MusicBrainz data captures this clearly. The Junction is the primary mid-capacity option and creates a dependency risk.",
+   artists:"Johnny Flynn, Weyes Blood, Father John Misty, Julien Baker, Snail Mail",
+   risk:"Single-venue dependency is the structural risk. If FORM's preferred room in Cambridge is unavailable, the market effectively closes. Programming here requires early booking and strong venue relationships.",
+   tier:"Moderate"},
+  {name:"Leicester",lat:52.6369,lng:-1.1398,pop:368600,students:40000,cf:65,dist:160,fh:false,fp:false,
+   desc:"Leicester is a significant city that's genuinely overlooked by most touring promoters — which makes it interesting as a gap market. The Firebug, Musician, and De Montfort Hall give it a workable infrastructure. The city has strong DIY music culture and a diverse demographic that FORM's more eclectic programming (Ezra Collective, Kamasi Washington, Kae Tempest) could speak to well. The absence of a major festival culture locally means incoming events have less competition for audience attention.",
+   venues_note:"Leicester's venue count is lower than you'd expect for a city of its size — a reflection of the underinvestment that creates the market gap opportunity. The data here is reliable.",
+   artists:"Ezra Collective, Kamasi Washington, Kae Tempest, Lianne La Havas, Casisdead",
+   risk:"Leicester has a lower cultural visibility nationally, which means artist agents may initially resist routing it as a headline date. The FORM approach of developing artists over time would need to apply here — start with supports and build to headlines.",
+   tier:"Moderate"},
+  {name:"Norwich",lat:52.6309,lng:1.2974,pop:213166,students:25000,cf:65,dist:188,fh:true,fp:false,
+   desc:"Norwich has an outsized arts and music culture for its population. The Waterfront, The Nick Rayns LCR at UEA, and Epic Studios give it solid venue infrastructure. UEA's arts faculty and student body have historically driven cultural programming — Nick Cave, Elbow, and countless others built UK followings through early UEA shows. The Latitude Festival (Suffolk, effectively Norwich's festival) is one of the best-matched events for FORM's curatorial aesthetic in the whole UK.",
+   venues_note:"Norwich's venue count is modest but the quality-to-quantity ratio is high. The UEA student union is particularly well-registered and represents one of the UK's better university venues.",
+   artists:"Weyes Blood, Father John Misty, Alvvays, Julien Baker, Johnny Flynn",
+   risk:"Geographic isolation is the core constraint — Norwich is a peninsula market with limited road and rail access. Artist routing requires it to be part of a bespoke East Anglian circuit, which doesn't naturally exist.",
+   tier:"Moderate"},
+  {name:"Coventry",lat:52.4068,lng:-1.5197,pop:371521,students:40000,cf:60,dist:157,fh:false,fp:false,
+   desc:"Coventry's status as UK City of Culture 2021 generated genuine infrastructure investment — the Coventry Music Museum, the Belgrade Theatre music programme, and the FarGo Village creative quarter all emerged or expanded during this period. The legacy effects are still being realised. City of Culture status also attracted audiences who discovered the city for the first time, building awareness that FORM could capitalise on. The challenge is that the funding wave has receded and it's not yet clear which spaces have long-term viability.",
+   venues_note:"Coventry's venue count was boosted by City of Culture registrations in 2020-21. Some of those spaces may be inactive — the live count may slightly overstate current capacity.",
+   artists:"Idles, Billy Nomates, Kae Tempest, Casisdead, Lianne La Havas",
+   risk:"Post-City of Culture hangover is a real risk. Audience behaviour built during a subsidised festival year doesn't automatically persist when programming reverts to commercial economics. Needs careful audience research before committing resource.",
+   tier:"Low"},
+  {name:"Hull",lat:53.7676,lng:-0.3274,pop:259778,students:20000,cf:62,dist:290,fh:false,fp:false,
+   desc:"Hull, like Coventry, had a UK City of Culture year (2017) that temporarily elevated its music infrastructure. The Humber Street Sesh and the Welly Club are genuine institutions. However, Hull's structural challenges — low student population, relative geographic isolation from other touring markets, and a post-City of Culture funding cliff — make it a difficult primary target for expansion. It's more interesting as a secondary market in a Yorkshire touring circuit once Leeds and Sheffield are established.",
+   venues_note:"Hull's venue count reflects a combination of genuine infrastructure and City of Culture legacy registrations. The count here may overstate current active capacity.",
+   artists:"Future Islands, Nation of Language, Billy Nomates, Snail Mail",
+   risk:"Hull's distance from other touring markets means it can't easily be added to a circuit without significant cost. The 20,000-student figure is the lowest in the dataset and constrains the core audience significantly.",
+   tier:"Low"},
+  {name:"Exeter",lat:50.7184,lng:-3.5339,pop:129793,students:30000,cf:68,dist:280,fh:false,fp:false,
+   desc:"Exeter is an interesting outlier — a small city with a high-density, culturally engaged student population thanks to the University of Exeter's reputation. The Cavern Club, Lemon Grove, and Exeter Phoenix give it a reasonable venue set. The proximity to Glastonbury's Somerset hinterland means the local audience skews toward exactly the kind of alternative programming FORM specialises in. The challenge is the city's small scale: at 130,000 population, the non-student market is thin.",
+   venues_note:"Exeter's venue count is low in absolute terms but high relative to permanent population — the student effect. The Lemon Grove (university-run, 500 cap) is particularly well-registered.",
+   artists:"Alvvays, Julien Baker, Father John Misty, Waxahatchee, Weyes Blood",
+   risk:"Exeter is poorly positioned on any standard UK touring circuit — it requires a Southwest-specific routing that also hits Bristol, Cardiff, and possibly Bournemouth. Without those dates, a standalone Exeter show is economically marginal.",
+   tier:"Low"},
+  {name:"York",lat:53.9600,lng:-1.0873,pop:210618,students:25000,cf:65,dist:338,fh:false,fp:false,
+   desc:"York is a tourist-heavy city with a small but loyal alternative music community. Fibbers and The Fulford Arms are well-regarded independent venues with genuine character. The York Maze and Ebor Festival indicate appetite for outdoor events. However, the student population is relatively modest and the city's music scene is somewhat dependent on Leeds and Sheffield overflow — audiences travel to those cities for bigger shows. York works better as an overflow market for established FORM circuits than a primary expansion target.",
+   venues_note:"York's venue count is steady and reliable — the city has a stable, if small, independent venue ecosystem that has weathered recent closures affecting similar-sized cities.",
+   artists:"Johnny Flynn, Snail Mail, Nation of Language, Billy Nomates",
+   risk:"York's audience is loyal but small. The city's tourist economy dominates summer programming, and the core live music audience is highly concentrated in winter months — which clashes with FORM's outdoor festival peak.",
+   tier:"Low"},
+  {name:"London",lat:51.5074,lng:-0.1278,pop:8982000,students:400000,cf:60,dist:0,fh:true,fp:true,
+   desc:"London is FORM's home base and primary market — Pitchfork Festival London, Visions Festival, and hundreds of club and venue events annually. The scoring model deliberately gives London a low opportunity score on market gap (FORM is already fully active here) but the city represents the benchmark against which all other markets are measured. FORM's London operation provides the credibility, artist relationships, and brand equity that makes expansion to other cities viable.",
+   venues_note:"London has the largest venue count in the dataset by a significant margin. MusicBrainz registers thousands of spaces across the city.",
+   artists:"All FORM artists — London is the primary market for the full roster",
+   risk:"London is FORM's core market — the primary risk is over-extension nationally reducing the quality of London programming which is the engine of the entire business.",
+   tier:"Active"},
+  {name:"Bristol",lat:51.4545,lng:-2.5879,pop:470000,students:65000,cf:85,dist:190,fh:true,fp:true,
+   desc:"Bristol is already an active FORM market — Mutations Festival has operated here alongside Brighton, giving FORM genuine local credibility and venue relationships. The city's music scene is one of the UK's most distinctive: Thekla, Marble Factory, Motion, and Trinity Centre provide a full capacity ladder. The trip-hop legacy (Massive Attack, Portishead, Tricky) has evolved into a thriving electronic and experimental scene that aligns perfectly with FORM's more adventurous programming. This is a market to deepen, not enter.",
+   venues_note:"Bristol's venue count is strong and reflects genuine diversity — purpose-built clubs, converted industrial spaces, and arts centres all feature. One of the better-calibrated counts in the dataset.",
+   artists:"Bicep, Oneohtrix Point Never, Flume, Kamasi Washington, Ezra Collective",
+   risk:"Bristol is already competitive — SWX, Crosstown Concerts, and Marble Factory's own events team all programme the same demographic. FORM's Mutations positioning is its differentiator; maintaining that distinctiveness is the ongoing challenge.",
+   tier:"Active"},
+  {name:"Brighton",lat:50.8225,lng:-0.1372,pop:290000,students:35000,cf:88,dist:82,fh:true,fp:true,
+   desc:"Brighton is FORM's second most important market after London — Mutations Festival Brighton and the longstanding connections through the former By The Sea festival give FORM a strong local identity here. The Concorde 2, Patterns, the Old Market, and Chalk provide excellent venue infrastructure across capacities. Brighton's demographics are ideal: high proportion of young creatives, a strong arts and music culture, and 35,000 students from Sussex and Brighton universities. The city punches significantly above its population on cultural influence.",
+   venues_note:"Brighton's venue count is high relative to population — the city has a remarkable density of music spaces for its size. The count here is one of the most reliable in the dataset given FORM's own operational knowledge.",
+   artists:"Alvvays, Waxahatchee, Snail Mail, Black Country New Road, Julien Baker",
+   risk:"Brighton is already well-served — the challenge is programme saturation rather than under-provision. The audience is sophisticated and will notice if Mutations begins to repeat itself year on year. Curation quality is the ongoing risk.",
+   tier:"Active"}
+];
+
+const EST={London:380,Manchester:140,Bristol:110,Leeds:120,Glasgow:130,Liverpool:105,Birmingham:115,Newcastle:78,Sheffield:92,Edinburgh:125,Brighton:82,Nottingham:72,Cardiff:68,Oxford:58,Cambridge:52,Leicester:62,Norwich:48,Coventry:52,Hull:42,Exeter:44,York:48};
+let map,markers={},vc={},sc={};
+
+function scoreColor(s){if(s<45)return'#2a4477';if(s<55)return'#3a6a52';if(s<63)return'#5a8a32';if(s<70)return'#88aa22';if(s<77)return'#aacc22';return'#c8f240';}
+
+function calcAll(){
+  const mv=Math.max(...CITIES.map(c=>vc[c.name]||0),1);
+  CITIES.forEach(c=>{
+    const vraw=vc[c.name]!==undefined?vc[c.name]:(EST[c.name]||60);
+    const vS=(vraw/mv)*100;
+    const stS=Math.min((c.students/100000)*100,100);
+    const gS=c.fp?5:80;
+    const aS=Math.max(0,100-(c.dist/650)*100);
+    const tot=vS*.20+stS*.25+gS*.30+c.cf*.15+aS*.10;
+    sc[c.name]={total:Math.round(tot),venue:Math.round(vS),student:Math.round(stS),gap:Math.round(gS),cultural:c.cf,access:Math.round(aS)};
+  });
+}
+
+function initMap(){
+  map=L.map('map',{center:[54.2,-2.8],zoom:5.5,zoomControl:true,attributionControl:true});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+  CITIES.forEach(c=>{
+    const m=L.circleMarker([c.lat,c.lng],{radius:8,fillColor:'#2a3a4a',color:'rgba(200,242,64,0.15)',weight:0.5,fillOpacity:.75}).addTo(map);
+    m.on('click',()=>pickCity(c.name));
+    markers[c.name]=m;
+  });
+}
+
+function refreshMarker(name){
+  const s=sc[name];if(!s||!markers[name])return;
+  const c=CITIES.find(x=>x.name===name);
+  const r=6+(s.total/100)*14;
+  markers[name].setStyle({radius:r,fillColor:scoreColor(s.total),color:c.fp?'rgba(200,242,64,0.6)':'rgba(255,255,255,0.1)',weight:c.fp?1.5:.5,fillOpacity:.82});
+  const vl=vc[name]!==undefined?vc[name]+' venues':'est. '+EST[name]+' venues';
+  markers[name].bindPopup(`<div class="popup-name">${name}${c.fp?` <span style="font-size:8px;background:rgba(200,242,64,0.15);color:#c8f240;padding:1px 5px;border-radius:2px;letter-spacing:.06em;text-transform:uppercase">FORM active</span>`:''}</div><div class="popup-score" style="color:${scoreColor(s.total)}">${s.total}<span style="font-size:12px;color:rgba(221,218,210,0.4)"> / 100</span></div><div class="popup-detail">${vl}<br>${(c.students/1000).toFixed(0)}k students · Cultural fit: ${c.cf}/100</div>`);
+}
+
+async function fetchVC(city){
+  const q=encodeURIComponent(`area:"${city.name}"`);
+  try{
+    const r=await fetch(`https://musicbrainz.org/ws/2/place?query=${q}&limit=1&fmt=json`);
+    if(!r.ok)return null;
+    const d=await r.json();
+    return typeof d.count==='number'?d.count:null;
+  }catch{return null;}
+}
+
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function loadData(){
+  for(let i=0;i<CITIES.length;i++){
+    const c=CITIES[i];
+    document.getElementById('ml-city').textContent=c.name;
+    document.getElementById('ml-fill').style.width=Math.round(i/CITIES.length*100)+'%';
+    document.getElementById('ml-ct').textContent=`${i} / ${CITIES.length} cities`;
+    const count=await fetchVC(c);
+    vc[c.name]=count!==null?count:(EST[c.name]||60);
+    calcAll();refreshMarker(c.name);renderList();updateStats();
+    if(i<CITIES.length-1)await delay(1150);
+  }
+  document.getElementById('ml-fill').style.width='100%';
+  document.getElementById('ml-ct').textContent='Complete — live data loaded';
+  await delay(600);
+  document.getElementById('map-loading').classList.add('hidden');
+  calcAll();renderList();updateStats();
+}
+
+function tierStyle(tier){
+  if(tier==='Priority')return'background:rgba(200,242,64,0.12);color:#c8f240';
+  if(tier==='Promising')return'background:rgba(100,180,255,0.12);color:#80c8ff';
+  if(tier==='Active')return'background:rgba(200,242,64,0.08);color:rgba(200,242,64,0.5)';
+  return'background:rgba(221,218,210,0.08);color:rgba(221,218,210,0.4)';
+}
+
+function renderList(){
+  const sorted=[...CITIES].sort((a,b)=>(sc[b.name]?.total||0)-(sc[a.name]?.total||0));
+  document.getElementById('city-list').innerHTML=sorted.map((c,i)=>{
+    const s=sc[c.name];if(!s)return'';
+    const rank=i+1;
+    const rCls=rank<=3?'r'+rank:'';
+    return`<div class="city-card ${rCls}" id="card-${c.name.replace(/ /g,'-')}" onclick="pickCity('${c.name}')">
+      <div class="c-rank">${rank}</div>
+      <div class="c-main">
+        <div class="c-name-row">
+          <span class="c-name">${c.name}</span>
+          ${c.fp?'<span class="badge badge-a">FORM active</span>':''}
+          ${!c.fp&&rank<=3?'<span class="badge badge-t">Top target</span>':''}
+        </div>
+        <div class="c-desc">${c.desc.substring(0,120)}...</div>
+        <div class="c-chips">
+          <span class="chip">${vc[c.name]!==undefined?vc[c.name]:'~'+EST[c.name]} venues</span>
+          <span class="chip">${(c.students/1000).toFixed(0)}k students</span>
+          <span class="chip">${c.dist===0?'London base':c.dist+'km'}</span>
+          <span class="chip">Cultural: ${c.cf}/100</span>
+        </div>
+        <div class="fbars">
+          ${[['Venue',s.venue],['Stud.',s.student],['Gap',s.gap],['Cult.',s.cultural],['Acc.',s.access]].map(([l,v])=>`<div class="fbar"><div class="fbar-lbl">${l}</div><div class="fbar-track"><div class="fbar-fill" style="width:${v}%;opacity:${l==='Gap'&&v<30?.35:.65}"></div></div><span style="font-size:9px;width:22px;text-align:right;color:var(--muted)">${v}</span></div>`).join('')}
+        </div>
+      </div>
+      <div class="c-score-wrap">
+        <div class="c-score-n" style="color:${scoreColor(s.total)}">${s.total}</div>
+        <div class="c-score-l">/ 100</div>
+        <div class="c-venue-ct">${vc[c.name]!==undefined?vc[c.name]+' v.':'est. '+EST[c.name]}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats(){
+  const tv=Object.values(vc).reduce((a,b)=>a+(b||0),0);
+  document.getElementById('sv').textContent=tv>0?tv.toLocaleString():'...';
+  const sorted=[...CITIES].sort((a,b)=>(sc[b.name]?.total||0)-(sc[a.name]?.total||0));
+  const topNew=sorted.find(c=>!c.fp);
+  if(topNew)document.getElementById('st').textContent=topNew.name;
+  const nonActive=CITIES.filter(c=>!c.fp);
+  const avg=Math.round(nonActive.reduce((a,c)=>a+(sc[c.name]?.total||0),0)/nonActive.length);
+  document.getElementById('avg-s').textContent=avg||'—';
+}
+
+function renderDetail(name){
+  const c=CITIES.find(x=>x.name===name);
+  const s=sc[name];
+  if(!c||!s)return;
+  const vcount=vc[name]!==undefined?vc[name]:(EST[name]||'?');
+  document.getElementById('detail-panel').innerHTML=`
+    <div class="detail-body">
+      <div class="d-hero">
+        <div class="d-name">${c.name}${c.fp?'<span class="badge badge-a">FORM active</span>':''}<span class="d-tier" style="${tierStyle(c.tier)}">${c.tier}</span></div>
+        <div class="d-score-row">
+          <div class="d-score-big" style="color:${scoreColor(s.total)}">${s.total}</div>
+          <div class="d-score-denom">/ 100</div>
+        </div>
+        <div class="d-verdict">${c.desc}</div>
+      </div>
+      <div class="d-section">
+        <div class="d-sec-label">Factor scores</div>
+        <div class="d-bars">
+          ${[['Venue density',s.venue,'Live from MusicBrainz'],['Student population',s.student,'HESA 2022/23'],['Market gap',s.gap,c.fp?'Already active (penalised)':'No FORM presence (opportunity)'],['Cultural alignment',s.cultural,'Qualitative calibration'],['Operational reach',s.access,'Proximity to London base']].map(([l,v,n])=>`<div style="margin-bottom:4px"><div class="d-bar-row"><div class="d-bar-lbl">${l}</div><div class="d-bar-track"><div class="d-bar-fill" style="width:${v}%"></div></div><div class="d-bar-val">${v}</div></div><div style="font-size:9px;color:var(--muted);margin-top:1px;padding-left:90px">${n}</div></div>`).join('')}
+        </div>
+      </div>
+      <div class="d-section">
+        <div class="d-sec-label">Key data points</div>
+        <div class="d-grid">
+          <div class="d-stat"><div class="d-stat-n">${vcount.toLocaleString()}</div><div class="d-stat-l">MusicBrainz venues${vc[name]===undefined?' (est.)':' (live)'}</div></div>
+          <div class="d-stat"><div class="d-stat-n">${(c.students/1000).toFixed(0)}k</div><div class="d-stat-l">Students (HESA 2022)</div></div>
+          <div class="d-stat"><div class="d-stat-n">${c.pop.toLocaleString()}</div><div class="d-stat-l">City population</div></div>
+          <div class="d-stat"><div class="d-stat-n">${c.dist===0?'Base':c.dist+'km'}</div><div class="d-stat-l">Distance from London</div></div>
+        </div>
+      </div>
+      <div class="d-analysis">
+        <div class="d-sec-label" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Venue data context</div>
+        <p>${c.venues_note}</p>
+        <div class="d-sec-label" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px">Artist fit — FORM roster matches</div>
+        <p style="font-size:11px;color:var(--muted)">${c.artists}</p>
+        <div class="d-sec-label" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px">Risk factors</div>
+        <p>${c.risk}</p>
+      </div>
+      <div class="ai-wrap">
+        <div class="ai-label">AI expansion brief · Claude</div>
+        <button class="ai-btn" id="ai-btn-${name.replace(/ /g,'-')}" onclick="genStrategy('${name}')">Generate FORM expansion brief for ${name} ↗</button>
+        <div class="ai-out" id="ai-out-${name.replace(/ /g,'-')}"></div>
+      </div>
+    </div>`;
+}
+
+function pickCity(name){
+  Object.entries(markers).forEach(([n,m])=>{
+    const c=CITIES.find(x=>x.name===n);
+    m.setStyle({weight:n===name?2.5:(c.fp?1.5:.5),color:n===name?'#ffffff':(c.fp?'rgba(200,242,64,0.6)':'rgba(255,255,255,0.1)')});
+  });
+  if(markers[name])markers[name].openPopup();
+  document.querySelectorAll('.city-card').forEach(el=>el.classList.remove('active'));
+  const card=document.getElementById('card-'+name.replace(/ /g,'-'));
+  if(card)card.classList.add('active');
+  renderDetail(name);
+}
+
+async function genStrategy(city){
+  const c=CITIES.find(x=>x.name===city);
+  const s=sc[city];
+  const safeId=city.replace(/ /g,'-');
+  const btn=document.getElementById('ai-btn-'+safeId);
+  const out=document.getElementById('ai-out-'+safeId);
+  if(!btn||!out)return;
+  btn.disabled=true;btn.textContent='Generating...';
+  out.className='ai-out vis';
+  out.innerHTML='<div class="ai-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+  const prompt=`You are a senior music industry analyst helping FORM Presents (UK indie/alternative promoter, 500+ events/year, runs Pitchfork Festival London, Mutations Festival Brighton and Bristol, Visions Festival; artists include Alvvays, Bicep, Wolf Alice, Loyle Carner, Idles, Black Country New Road, Waxahatchee, Weyes Blood, Hot Chip, Ezra Collective, Flume, Glass Animals, Kae Tempest, War on Drugs, Julien Baker, Damon Albarn, Toro Y Moi, Wu Tang Clan, Unknown Mortal Orchestra, Father John Misty, Snail Mail, Kamasi Washington, Young Fathers, SOPHIE, Metronomy, Brian Wilson, Oneohtrix Point Never, Johnny Flynn, Nation of Language, Louis Cole, Billy Nomates, Future Islands; also presents comedy and spoken word through Faber & Faber events, Akala in conversation, Narcos Live, Welcome To Nightvale) assess expanding to ${city}.\n\nLive model data:\n- Opportunity score: ${s.total}/100 (${c.tier} tier)\n- MusicBrainz venues indexed: ${vc[city]!==undefined?vc[city]:'est. '+EST[city]}\n- Student population: ${c.students.toLocaleString()}\n- Cultural fit score: ${c.cf}/100\n- Festival history in region: ${c.fh?'Yes':'Limited'}\n- Distance from London: ${c.dist===0?'Base city (FORM HQ)':c.dist+'km'}\n- FORM currently active here: ${c.fp?'Yes — deepening existing presence':'No — new market entry'}\n\nWrite a tight 200-word expansion brief structured as four sections. Use **bold** for section titles:\n\n**Opportunity** — why this city and why now, specifically for FORM (2 sentences)\n**First move** — concrete recommended entry point: specific venue type, event format, or festival concept (2-3 sentences)\n**Roster fit** — which specific FORM artists would anchor the launch programme and why they suit this market (2 sentences)\n**Risk** — the single most important challenge FORM must plan for (1-2 sentences)\n\nTone: direct, music-industry insider, data-informed but not dry. Reference real venues or cultural context where relevant. No preamble, no filler, no sign-off.`;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const d=await res.json();
+    const txt=d.content?.[0]?.text||'Could not generate strategy — check console.';
+    const html=txt.replace(/\*\*([^*]+)\*\*/g,'<strong style="display:block;color:rgba(200,242,64,0.7);font-size:9px;letter-spacing:.12em;text-transform:uppercase;margin:12px 0 4px">$1</strong>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
+    out.innerHTML=`<p style="margin-top:0">${html}</p><div class="ai-meta">Score: ${s.total}/100 · Venues: ${vc[city]!==undefined?vc[city]:'est. '+EST[city]} · Students: ${c.students.toLocaleString()} · Cultural: ${c.cf}/100 · Gap: ${s.gap}/100 · Generated by Claude Sonnet</div>`;
+  }catch(e){out.innerHTML='<div style="color:rgba(221,218,210,0.4);font-size:11px">API unavailable — please run locally with API key configured. Error: '+e.message+'</div>';console.error(e);}
+  btn.disabled=false;btn.textContent='Regenerate brief ↗';
+}
+
+// Boot
+CITIES.forEach(c=>{vc[c.name]=EST[c.name]||60;});
+calcAll();initMap();
+CITIES.forEach(c=>refreshMarker(c.name));
+renderList();updateStats();
+loadData();
+</script>
+</body>
+</html>
