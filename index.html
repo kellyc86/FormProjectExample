@@ -42,6 +42,9 @@ body{background:#08080f;color:#dddad2;font-family:'Helvetica Neue',Helvetica,Ari
 .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
 #map-loading{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(8,8,15,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;gap:12px;transition:opacity .5s}
 #map-loading.hidden{opacity:0;pointer-events:none}
+.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.75) contrast(.95) saturate(.4)}
+.refresh-btn{background:none;border:0.5px solid rgba(200,242,64,0.3);color:var(--acid);padding:4px 10px;border-radius:3px;font-size:10px;font-family:inherit;cursor:pointer;margin-left:10px;letter-spacing:.08em;text-transform:uppercase}
+.refresh-btn:hover{background:rgba(200,242,64,0.1)}
 .ml-tag{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 .ml-city{font-size:18px;font-weight:500;color:var(--acid)}
 .ml-bar{width:200px;height:2px;background:rgba(200,242,64,0.1);border-radius:1px;overflow:hidden}
@@ -179,9 +182,9 @@ footer{padding:24px 40px;border-top:0.5px solid var(--border);font-size:10px;col
       <div class="hdr-sub">A data-driven market analysis identifying where FORM Presents can expand its indie and alternative live music footprint across the UK. Scoring model combines live venue data, student demographics, cultural fit, and market gap analysis across 21 cities.</div>
       <div class="hdr-pills">
         <span class="pill"><strong>21</strong> cities scored</span>
-        <span class="pill"><strong>Live</strong> MusicBrainz API</span>
+        <span class="pill"><strong>MusicBrainz</strong> venue counts</span>
         <span class="pill"><strong>5-factor</strong> weighted model</span>
-        <span class="pill"><strong>Claude AI</strong> expansion briefs</span>
+        
         <span class="pill"><strong>HESA 2022/23</strong> student data</span>
       </div>
     </div>
@@ -193,7 +196,7 @@ footer{padding:24px 40px;border-top:0.5px solid var(--border);font-size:10px;col
     </div>
   </div>
   <div class="draft-note">
-    <strong>v1.0 — First draft.</strong> Venue counts are live from MusicBrainz API (fetched on load, ~23 seconds). Student figures from HESA 2022/23. Cultural fit scores are hand-calibrated based on festival history, scene reputation, and demographic alignment with FORM's programming identity. Weights are a first-pass model and should be refined with insider knowledge of FORM's actual touring constraints and venue relationships.
+    <strong>v1.0 — First draft.</strong> Venue counts are a MusicBrainz snapshot from 8 Sep 2026 <button class="refresh-btn" onclick="refreshLive()">Refresh live</button>. Student figures from HESA 2022/23. Cultural fit scores are hand-calibrated based on festival history, scene reputation, and demographic alignment with FORM's programming identity. Weights are a first-pass model and should be refined with insider knowledge of FORM's actual touring constraints and venue relationships.
   </div>
 </header>
 
@@ -414,7 +417,7 @@ function calcAll(){
 
 function initMap(){
   map=L.map('map',{center:[54.2,-2.8],zoom:5.5,zoomControl:true,attributionControl:true});
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
   CITIES.forEach(c=>{
     const m=L.circleMarker([c.lat,c.lng],{radius:8,fillColor:'#2a3a4a',color:'rgba(200,242,64,0.15)',weight:0.5,fillOpacity:.75}).addTo(map);
     m.on('click',()=>pickCity(c.name));
@@ -431,8 +434,12 @@ function refreshMarker(name){
   markers[name].bindPopup(`<div class="popup-name">${name}${c.fp?` <span style="font-size:8px;background:rgba(200,242,64,0.15);color:#c8f240;padding:1px 5px;border-radius:2px;letter-spacing:.06em;text-transform:uppercase">FORM active</span>`:''}</div><div class="popup-score" style="color:${scoreColor(s.total)}">${s.total}<span style="font-size:12px;color:rgba(221,218,210,0.4)"> / 100</span></div><div class="popup-detail">${vl}<br>${(c.students/1000).toFixed(0)}k students · Cultural fit: ${c.cf}/100</div>`);
 }
 
+// Venue counts snapshot from MusicBrainz, fetched 8 Sep 2026. Used on load so the map appears instantly;
+// "Refresh live" re-queries the API (about 25 seconds, rate-limited to one request per second).
+const CACHED_VC={"London":1599,"Manchester":140,"Bristol":134,"Leeds":116,"Glasgow":180,"Liverpool":97,"Birmingham":158,"Newcastle":91,"Sheffield":92,"Edinburgh":111,"Brighton":99,"Nottingham":60,"Cardiff":62,"Oxford":77,"Cambridge":143,"Leicester":29,"Norwich":32,"Coventry":26,"Hull":27,"Exeter":15,"York":48};
+const CACHED_DATE='8 Sep 2026';
 async function fetchVC(city){
-  const q=encodeURIComponent(`area:"${city.name}"`);
+  const q=encodeURIComponent(`area:"${city.name}" AND country:GB`);
   try{
     const r=await fetch(`https://musicbrainz.org/ws/2/place?query=${q}&limit=1&fmt=json`);
     if(!r.ok)return null;
@@ -551,11 +558,6 @@ function renderDetail(name){
         <div class="d-sec-label" style="font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px">Risk factors</div>
         <p>${c.risk}</p>
       </div>
-      <div class="ai-wrap">
-        <div class="ai-label">AI expansion brief · Claude</div>
-        <button class="ai-btn" id="ai-btn-${name.replace(/ /g,'-')}" onclick="genStrategy('${name}')">Generate FORM expansion brief for ${name} ↗</button>
-        <div class="ai-out" id="ai-out-${name.replace(/ /g,'-')}"></div>
-      </div>
     </div>`;
 }
 
@@ -571,33 +573,14 @@ function pickCity(name){
   renderDetail(name);
 }
 
-async function genStrategy(city){
-  const c=CITIES.find(x=>x.name===city);
-  const s=sc[city];
-  const safeId=city.replace(/ /g,'-');
-  const btn=document.getElementById('ai-btn-'+safeId);
-  const out=document.getElementById('ai-out-'+safeId);
-  if(!btn||!out)return;
-  btn.disabled=true;btn.textContent='Generating...';
-  out.className='ai-out vis';
-  out.innerHTML='<div class="ai-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
-  const prompt=`You are a senior music industry analyst helping FORM Presents (UK indie/alternative promoter, 500+ events/year, runs Pitchfork Festival London, Mutations Festival Brighton and Bristol, Visions Festival; artists include Alvvays, Bicep, Wolf Alice, Loyle Carner, Idles, Black Country New Road, Waxahatchee, Weyes Blood, Hot Chip, Ezra Collective, Flume, Glass Animals, Kae Tempest, War on Drugs, Julien Baker, Damon Albarn, Toro Y Moi, Wu Tang Clan, Unknown Mortal Orchestra, Father John Misty, Snail Mail, Kamasi Washington, Young Fathers, SOPHIE, Metronomy, Brian Wilson, Oneohtrix Point Never, Johnny Flynn, Nation of Language, Louis Cole, Billy Nomates, Future Islands; also presents comedy and spoken word through Faber & Faber events, Akala in conversation, Narcos Live, Welcome To Nightvale) assess expanding to ${city}.\n\nLive model data:\n- Opportunity score: ${s.total}/100 (${c.tier} tier)\n- MusicBrainz venues indexed: ${vc[city]!==undefined?vc[city]:'est. '+EST[city]}\n- Student population: ${c.students.toLocaleString()}\n- Cultural fit score: ${c.cf}/100\n- Festival history in region: ${c.fh?'Yes':'Limited'}\n- Distance from London: ${c.dist===0?'Base city (FORM HQ)':c.dist+'km'}\n- FORM currently active here: ${c.fp?'Yes — deepening existing presence':'No — new market entry'}\n\nWrite a tight 200-word expansion brief structured as four sections. Use **bold** for section titles:\n\n**Opportunity** — why this city and why now, specifically for FORM (2 sentences)\n**First move** — concrete recommended entry point: specific venue type, event format, or festival concept (2-3 sentences)\n**Roster fit** — which specific FORM artists would anchor the launch programme and why they suit this market (2 sentences)\n**Risk** — the single most important challenge FORM must plan for (1-2 sentences)\n\nTone: direct, music-industry insider, data-informed but not dry. Reference real venues or cultural context where relevant. No preamble, no filler, no sign-off.`;
-  try{
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
-    const d=await res.json();
-    const txt=d.content?.[0]?.text||'Could not generate strategy — check console.';
-    const html=txt.replace(/\*\*([^*]+)\*\*/g,'<strong style="display:block;color:rgba(200,242,64,0.7);font-size:9px;letter-spacing:.12em;text-transform:uppercase;margin:12px 0 4px">$1</strong>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
-    out.innerHTML=`<p style="margin-top:0">${html}</p><div class="ai-meta">Score: ${s.total}/100 · Venues: ${vc[city]!==undefined?vc[city]:'est. '+EST[city]} · Students: ${c.students.toLocaleString()} · Cultural: ${c.cf}/100 · Gap: ${s.gap}/100 · Generated by Claude Sonnet</div>`;
-  }catch(e){out.innerHTML='<div style="color:rgba(221,218,210,0.4);font-size:11px">API unavailable — please run locally with API key configured. Error: '+e.message+'</div>';console.error(e);}
-  btn.disabled=false;btn.textContent='Regenerate brief ↗';
-}
 
 // Boot
-CITIES.forEach(c=>{vc[c.name]=EST[c.name]||60;});
+CITIES.forEach(c=>{vc[c.name]=CACHED_VC[c.name]??EST[c.name]??60;});
 calcAll();initMap();
 CITIES.forEach(c=>refreshMarker(c.name));
 renderList();updateStats();
-loadData();
+document.getElementById('map-loading').classList.add('hidden');
+function refreshLive(){document.getElementById('map-loading').classList.remove('hidden');loadData();}
 </script>
 </body>
 </html>
